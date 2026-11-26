@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TASTE_VECTOR // MATCH</title>
+  <title>Taste Matcher</title>
   <style>
     body {
       background-color: #0a0a0a;
@@ -64,17 +64,17 @@
     }
   </style>
   
-  <!-- Firebase SDK (v8 compat for simpler single-file setup) -->
+  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 </head>
 <body>
 
-  <h1>Taste_Vector Alignment</h1>
-  <p>Answer the following 20 parameters to plot your position in the taste matrix. The system will sync with the database and return your closest match.</p>
+  <h1>Taste Matcher</h1>
+  <p>Answer the following 20 questions to find someone who shares your exact tastes. The system will compare your answers and return your closest match.</p>
 
   <div id="auth-section">
-    <p>Enter your alias/identifier:</p>
+    <p>Enter your alias or name:</p>
     <input type="text" id="username" placeholder="e.g. user_25338" required>
     <br><br>
     <p>Enter a contact method (Discord, email, etc.):</p>
@@ -82,10 +82,10 @@
   </div>
 
   <form id="quiz-form"></form>
-  <button id="submit-btn" onclick="processData()">Calculate Vector & Match</button>
+  <button id="submit-btn" onclick="processData()">Find My Match</button>
 
   <div id="result-terminal">
-    <h3>>> MATCH FOUND</h3>
+    <h3>>> MATCH RESULTS</h3>
     <p id="match-output">Processing...</p>
   </div>
 
@@ -102,7 +102,6 @@
       appId: "YOUR_APP_ID"
     };
     
-    // Initialize Firebase only if config is provided
     let db;
     if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
       firebase.initializeApp(firebaseConfig);
@@ -110,7 +109,7 @@
     }
 
     // ==========================================
-    // 2. THE 20 QUESTIONS (Value 1 to 4)
+    // 2. THE 20 QUESTIONS
     // ==========================================
     const questions = [
       { q: "Preferred atmospheric pacing?", opts: ["Action-packed & relentless", "Steady and predictable", "Slow burn with high tension", "Abstract and non-linear"] },
@@ -137,7 +136,6 @@
 
     const form = document.getElementById('quiz-form');
     
-    // Render Questions
     questions.forEach((item, index) => {
       let block = document.createElement('div');
       block.className = 'question-block';
@@ -150,7 +148,7 @@
       
       item.opts.forEach((opt, optIndex) => {
         let label = document.createElement('label');
-        let val = optIndex + 1; // 1 to 4
+        let val = optIndex + 1;
         label.innerHTML = `<input type="radio" name="q${index}" value="${val}"> ${opt}`;
         optionsDiv.appendChild(label);
       });
@@ -179,12 +177,11 @@
         return;
       }
 
-      // Collect vector
       let userVector = [];
       for (let i = 0; i < 20; i++) {
         let selected = document.querySelector(`input[name="q${i}"]:checked`);
         if (!selected) {
-          alert(`Parameter Q${i+1} is missing data. Please answer all queries.`);
+          alert(`Question ${i+1} is missing an answer. Please complete the quiz.`);
           return;
         }
         userVector.push(parseInt(selected.value));
@@ -194,15 +191,14 @@
       const output = document.getElementById('match-output');
       
       resultTerminal.style.display = 'block';
-      output.innerText = "Encoding vector...\nQuerying database...";
+      output.innerText = "Calculating compatibility...\nQuerying database...";
 
       if (!db) {
-        output.innerText = "ERROR: Firebase database not connected. (Did you add your config?)\n\nCalculated Vector: [" + userVector.join(", ") + "]\n\nAdd Firebase credentials to enable multiplayer matching.";
+        output.innerText = "ERROR: Firebase database not connected. (Did you add your config?)\n\nAdd Firebase credentials to enable multiplayer matching.";
         return;
       }
 
       try {
-        // Save current user
         await db.collection("taste_profiles").doc(username).set({
           username: username,
           contact: contact,
@@ -210,7 +206,6 @@
           timestamp: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        // Fetch all users to find match
         const snapshot = await db.collection("taste_profiles").get();
         let bestMatch = null;
         let lowestDistance = Infinity;
@@ -227,19 +222,17 @@
         });
 
         if (bestMatch) {
-          // Calculate a rough percentage match (Max possible distance is sqrt(20 * (4-1)^2) = ~13.41)
           const maxDist = 13.416; 
           const matchPercentage = Math.max(0, (1 - (lowestDistance / maxDist))) * 100;
           
           output.innerHTML = `
-            Vector uploaded successfully.<br><br>
-            <strong>Nearest Node Found:</strong> <span class="highlight">${bestMatch.username}</span><br>
-            <strong>Variance Distance:</strong> ${lowestDistance.toFixed(2)}<br>
-            <strong>Alignment Score:</strong> <span class="highlight">${matchPercentage.toFixed(1)}%</span><br>
-            <strong>Contact:</strong> ${bestMatch.contact}
+            Profile saved successfully.<br><br>
+            <strong>Top Match:</strong> <span class="highlight">${bestMatch.username}</span><br>
+            <strong>Compatibility Score:</strong> <span class="highlight">${matchPercentage.toFixed(1)}%</span><br>
+            <strong>Contact Them:</strong> ${bestMatch.contact}
           `;
         } else {
-          output.innerHTML = "Vector uploaded. You are the first node in the matrix. Waiting for other users to populate the database.";
+          output.innerHTML = "Profile saved. You are the first person to take the quiz. Share the link so others can match with you!";
         }
 
       } catch (error) {
